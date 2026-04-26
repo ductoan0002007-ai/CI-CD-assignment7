@@ -1,0 +1,42 @@
+name: Maven CI/CD Build
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+# 1. THÊM PHẦN NÀY: Cấp quyền cho Bot được phép bình luận vào Pull Request
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+    - name: Tải mã nguồn về máy ảo
+      uses: actions/checkout@v4
+
+    - name: Cài đặt môi trường Java (JDK 17)
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+        cache: maven 
+
+    - name: Chạy Build, Test và Check Coverage
+      # Ép chạy checkstyle:checkstyle trước để chắc chắn có file XML cho Bot đọc
+      run: mvn -B clean checkstyle:checkstyle verify
+
+    # 2. THÊM PHẦN NÀY: Bot Checkstyle tự động review code (chỉ chạy khi có Pull Request)
+    - name: Automated Code Review (Inline Feedback)
+      if: always() && github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest'
+      uses: dbelyaev/action-checkstyle@master
+      with:
+        github_token: ${{ secrets.GITHUB_TOKEN }}
+        reporter: github-pr-review
